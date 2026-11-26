@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Pearl_Poetry.Helpers;
+using System;
 
 namespace Pearl_Poetry.ViewModels.Admin.Dashboard
 {
@@ -35,9 +36,8 @@ namespace Pearl_Poetry.ViewModels.Admin.Dashboard
                 if (difference.TotalDays < 30)
                     return $"{(int)difference.TotalDays} days ago";
 
-                return CreatedAt.ToLocalTime().ToString("dd MMM yyyy");
+                return CreatedAt.ToBdTime().ToString("dd MMM yyyy");
             }
         }
     }
 }
-

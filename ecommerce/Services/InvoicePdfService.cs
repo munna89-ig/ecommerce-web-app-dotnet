@@ -84,7 +84,7 @@ namespace Pearl_Poetry.Services
 
                         right.Item()
                             .AlignRight()
-                            .Text($"Date: {order.CreatedAt:dd MMM yyyy}")
+                            .Text($"Date: {order.CreatedAt.ToBdTime():dd MMM yyyy}")
                             .FontSize(9)
                             .FontColor(Colors.Grey.Darken1);
                     });

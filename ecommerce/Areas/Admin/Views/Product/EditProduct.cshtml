@@ -246,26 +246,132 @@
                     </div>
 
 
-                    <div class="form-control">
+                    @if (!Model.HasVariants)
+                    {
+                        <div class="form-control">
 
-                        <label class="label">
-                            <span class="label-text">
-                                Quantity
+                            <label class="label">
+                                <span class="label-text">
+                                    Quantity
+                                </span>
+                            </label>
+
+                            <input asp-for="Quantity"
+                                   type="number"
+                                   min="0"
+                                   class="input input-bordered" />
+
+                            <span asp-validation-for="Quantity" class="text-error text-sm"></span>
+
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="form-control">
+
+                            <label class="label">
+                                <span class="label-text">
+                                    Total Stock
+                                </span>
+                            </label>
+
+                            <input type="text"
+                                   value="@Model.Variants.Where(v => v.IsActive).Sum(v => v.Quantity)"
+                                   class="input input-bordered"
+                                   disabled />
+
+                            <span class="text-sm opacity-70 mt-1">
+                                This product has variants. Edit stock per variant below.
                             </span>
-                        </label>
 
-                        <input asp-for="Quantity"
-                               type="number"
-                               min="0"
-                               class="input input-bordered" />
+                            <input type="hidden" asp-for="Quantity" />
 
-                    </div>
+                        </div>
+                    }
 
                 </div>
 
             </div>
 
         </div>
+
+
+        @if (Model.HasVariants)
+        {
+            <!-- VARIANT STOCK -->
+
+            <div class="card bg-base-100 shadow-md mb-6">
+
+                <div class="card-body">
+
+                    <h2 class="card-title">
+                        Variant Stock
+                    </h2>
+
+                    <div class="overflow-x-auto">
+
+                        <table class="table">
+
+                            <thead>
+                                <tr>
+                                    <th>SKU</th>
+                                    <th>Color</th>
+                                    <th>Size</th>
+                                    <th>Status</th>
+                                    <th>Stock</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                @for (int i = 0; i < Model.Variants.Count; i++)
+                                {
+                                    <tr>
+                                        <td>
+                                            @Model.Variants[i].Sku
+                                            <input type="hidden" asp-for="Variants[i].Id" />
+                                            <input type="hidden" asp-for="Variants[i].Sku" />
+                                            <input type="hidden" asp-for="Variants[i].Color" />
+                                            <input type="hidden" asp-for="Variants[i].Size" />
+                                            <input type="hidden" asp-for="Variants[i].IsActive" />
+                                        </td>
+
+                                        <td>@(string.IsNullOrWhiteSpace(Model.Variants[i].Color) ? "-" : Model.Variants[i].Color)</td>
+
+                                        <td>@(string.IsNullOrWhiteSpace(Model.Variants[i].Size) ? "-" : Model.Variants[i].Size)</td>
+
+                                        <td>
+                                            @if (Model.Variants[i].IsActive)
+                                            {
+                                                <span class="badge badge-success">Active</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge badge-ghost">Inactive</span>
+                                            }
+                                        </td>
+
+                                        <td>
+                                            <input asp-for="Variants[i].Quantity"
+                                                   type="number"
+                                                   min="0"
+                                                   class="input input-bordered input-sm w-28" />
+
+                                            <span asp-validation-for="Variants[i].Quantity" class="text-error text-sm"></span>
+                                        </td>
+                                    </tr>
+                                }
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+            </div>
+        }
 
 
         <!-- IMAGE -->

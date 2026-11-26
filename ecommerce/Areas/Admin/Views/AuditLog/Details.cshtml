@@ -102,7 +102,7 @@
                     </p>
 
                     <p class="font-semibold mt-1">
-                        @Model.CreatedAt.ToString("dd MMM yyyy")
+                        @Model.CreatedAt.ToBdTime().ToString("dd MMM yyyy, hh:mm tt")
                     </p>
                 </div>
 

@@ -57,7 +57,7 @@
             </div>
 
             <p class="text-base-content/60 mt-1">
-                Placed on @Model.CreatedAt.ToLocalTime().ToString("dd MMM yyyy hh:mm tt")
+                Placed on @Model.CreatedAt.ToBdTime().ToString("dd MMM yyyy hh:mm tt")
             </p>
 
         </div>
@@ -422,7 +422,7 @@
                                     <li>
 
                                         <div class="timeline-start text-sm">
-                                             @history.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
+                                            @history.CreatedAt.ToBdTime().ToString("dd MMM yyyy")
                                          </div>
 
 

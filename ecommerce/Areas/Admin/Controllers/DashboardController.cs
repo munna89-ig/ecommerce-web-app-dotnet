@@ -1,3 +1,4 @@
+using Pearl_Poetry.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -35,17 +36,14 @@ namespace Pearl_Poetry.Areas.Admin.Controllers
             // DATE INFORMATION
             // --------------------------------------------------------
 
-            var now = DateTime.UtcNow;
+            // days and months follow Bangladesh time; the database stores UTC
+            var today = BdTime.Today;
 
-            var today = now.Date;
+            var startOfMonth = BdTime.ToUtcFromBd(
+                new DateTime(today.Year, today.Month, 1));
 
-            var startOfMonth = new DateTime(
-                now.Year,
-                now.Month,
-                1
-            );
-
-            var startOfLast7Days = today.AddDays(-6);
+            var firstChartDay = today.AddDays(-6);                       // BD date
+            var startOfLast7Days = BdTime.ToUtcFromBd(firstChartDay);    // UTC, for the query
 
 
             // ========================================================
@@ -175,8 +173,6 @@ namespace Pearl_Poetry.Areas.Admin.Controllers
             // UNPAID PAYMENTS
             // ========================================================
 
-           
-
             var unpaidPayments = await _context.Payments
                .AsNoTracking()
                .CountAsync(p =>
@@ -207,10 +203,10 @@ namespace Pearl_Poetry.Areas.Admin.Controllers
                     .Range(0, 7)
                     .Select(i =>
                     {
-                        var date = startOfLast7Days.AddDays(i);
+                        var date = firstChartDay.AddDays(i);
 
                         var amount = last7DaysOrders
-                            .Where(o => o.CreatedAt.HasValue && o.CreatedAt.Value.Date == date)
+                            .Where(o => o.CreatedAt.HasValue && o.CreatedAt.Value.ToBdTime().Date == date)
                             .Sum(o => o.TotalAmount);
 
                         return new SalesChartItemViewModel
@@ -263,17 +259,6 @@ namespace Pearl_Poetry.Areas.Admin.Controllers
 
             // ========================================================
             // RECENT AUDIT ACTIVITY
-            // ========================================================
-            //
-            // AuditLog does not contain a Description field.
-            // It contains:
-            //
-            // Action
-            // EntityType
-            // EntityId
-            // CreatedAt
-            //
-            // Therefore we create the display description here.
             // ========================================================
 
             var auditLogs = await _context.AuditLogs
@@ -366,4 +351,3 @@ namespace Pearl_Poetry.Areas.Admin.Controllers
         }
     }
 }
-

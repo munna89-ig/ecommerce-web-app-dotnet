@@ -49,7 +49,7 @@
                 {
                     <span class="pf-since">
                         <i class="fa-regular fa-calendar"></i>
-                        Since @Model.CreatedAt.Value.ToLocalTime().ToString("MMM yyyy")
+                        Since @Model.CreatedAt.Value.ToBdTime().ToString("MMM yyyy")
                     </span>
                 }
             </div>
@@ -120,7 +120,7 @@
                     <div><dt>Phone</dt><dd>@(string.IsNullOrWhiteSpace(Model.Phone) ? "Not added" : Model.Phone)</dd></div>
                     <div>
                         <dt>Member Since</dt>
-                        <dd>@(Model.CreatedAt?.ToLocalTime().ToString("dd MMM yyyy") ?? "-")</dd>
+                        <dd>@(Model.CreatedAt?.ToBdTime().ToString("dd MMM yyyy") ?? "-")</dd>
                     </div>
                 </dl>
             </div>
@@ -157,7 +157,7 @@
                                 {
                                     <tr>
                                         <td data-label="Order"><b>#@o.OrderNumber</b></td>
-                                        <td data-label="Date">@(o.CreatedAt?.ToLocalTime().ToString("dd MMM yyyy") ?? "-")</td>
+                                        <td data-label="Date">@(o.CreatedAt?.ToBdTime().ToString("dd MMM yyyy") ?? "-")</td>
                                         <td data-label="Items">@o.ItemCount</td>
                                         <td data-label="Total">@M(o.TotalAmount)</td>
                                         <td data-label="Status">

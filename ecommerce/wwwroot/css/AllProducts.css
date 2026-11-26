@@ -465,3 +465,50 @@ input[type="file"].form-control {
     margin-bottom: 20px;
     font-weight: 600;
 }
+/* ===== Add Product: variants ===== */
+.variants-box {
+    margin-top: 10px;
+}
+
+#variantTable th {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px;
+    text-align: left;
+}
+
+#variantTable td {
+    padding: 4px 6px;
+}
+
+#variantTable .form-control {
+    min-width: 90px;
+}
+
+.btn-add-variant {
+    margin-top: 8px;
+    padding: 8px 16px;
+    border: 1px dashed #999;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+}
+
+    .btn-add-variant:hover {
+        background: #f3f3f3;
+    }
+
+.btn-remove-variant {
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 6px;
+    background: #fde8e8;
+    color: #c0392b;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+    .btn-remove-variant:hover {
+        background: #f9caca;
+    }

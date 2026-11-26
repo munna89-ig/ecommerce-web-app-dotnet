@@ -53,7 +53,12 @@ namespace Pearl_Poetry.Services
                         : null,
                     Price = p.Price,
                     DiscountPrice = p.DiscountPrice,
-                    Quantity = (int)p.Quantity,
+                    // variant products: real stock lives on the variants
+                    Quantity = p.ProductVariants.Any(v => v.IsActive == true)
+                        ? p.ProductVariants
+                            .Where(v => v.IsActive == true)
+                            .Sum(v => v.Quantity ?? 0)
+                        : (p.Quantity ?? 0),
                     CoverImagePath = p.CoverImagePath,
                     IsFeatured = (bool)p.IsFeatured,
                     IsActive = (bool)p.IsActive
@@ -163,12 +168,26 @@ namespace Pearl_Poetry.Services
         {
             var product = await _context.Products
                 .AsNoTracking()
+                .Include(p => p.ProductVariants)
                 .FirstOrDefaultAsync(p =>
                     p.Id == id &&
                     p.DeletedAt == null);
 
             if (product == null)
                 return null;
+
+            var variants = product.ProductVariants
+                .OrderBy(v => v.Id)
+                .Select(v => new VariantStockEditViewModel
+                {
+                    Id = v.Id,
+                    Color = v.Color,
+                    Size = v.Size,
+                    Sku = v.Sku,
+                    Quantity = v.Quantity ?? 0,
+                    IsActive = v.IsActive == true
+                })
+                .ToList();
 
             return new ProductEditViewModel
             {
@@ -203,7 +222,9 @@ namespace Pearl_Poetry.Services
                 IsActive = (bool)product.IsActive,
 
                 ExistingCoverImagePath =
-                    product.CoverImagePath
+                    product.CoverImagePath,
+
+                Variants = variants
             };
         }
 
@@ -216,6 +237,7 @@ namespace Pearl_Poetry.Services
             ProductEditViewModel model)
         {
             var product = await _context.Products
+                .Include(p => p.ProductVariants)
                 .FirstOrDefaultAsync(p =>
                     p.Id == model.Id &&
                     p.DeletedAt == null);
@@ -225,11 +247,11 @@ namespace Pearl_Poetry.Services
 
 
             // Check duplicate SKU
+            // the unique index also counts soft-deleted products
             bool duplicateSku = await _context.Products
                 .AnyAsync(p =>
                     p.Id != model.Id &&
-                    p.Sku == model.Sku &&
-                    p.DeletedAt == null);
+                    p.Sku == model.Sku);
 
             if (duplicateSku)
                 throw new InvalidOperationException(
@@ -258,7 +280,37 @@ namespace Pearl_Poetry.Services
             product.DiscountPrice =
                 model.DiscountPrice;
 
-            product.Quantity = model.Quantity;
+            if (product.ProductVariants.Any())
+            {
+                // stock is per variant: update each one
+                var now = DateTime.UtcNow;
+
+                foreach (var posted in model.Variants)
+                {
+                    var variant = product.ProductVariants
+                        .FirstOrDefault(v => v.Id == posted.Id);
+
+                    // ignore ids that do not belong to this product
+                    if (variant == null) continue;
+
+                    int qty = Math.Max(posted.Quantity, 0);
+
+                    if ((variant.Quantity ?? 0) != qty)
+                    {
+                        variant.Quantity = qty;
+                        variant.UpdatedAt = now;
+                    }
+                }
+
+                // keep the product total in sync (sum of active variants)
+                product.Quantity = product.ProductVariants
+                    .Where(v => v.IsActive == true)
+                    .Sum(v => v.Quantity ?? 0);
+            }
+            else
+            {
+                product.Quantity = model.Quantity;
+            }
 
             product.IsFeatured =
                 model.IsFeatured;
@@ -291,7 +343,7 @@ namespace Pearl_Poetry.Services
             }
 
 
-            product.UpdatedAt = DateTime.Now;
+            product.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
 
@@ -311,7 +363,7 @@ namespace Pearl_Poetry.Services
             if (product == null)
                 return false;
 
-            product.DeletedAt = DateTime.Now;
+            product.DeletedAt = DateTime.UtcNow;
 
             product.IsActive = false;
 
@@ -328,6 +380,19 @@ namespace Pearl_Poetry.Services
         public async Task<bool> CreateAsync(
             ProductCreateViewModel model)
         {
+            model.Sku = model.Sku.Trim();
+
+            // ---- 1. product SKU must be unique (the DB also counts deleted products) ----
+            bool skuTaken = await _context.Products
+                .AnyAsync(p => p.Sku == model.Sku);
+
+            if (skuTaken)
+                throw new InvalidOperationException(
+                    $"SKU \"{model.Sku}\" is already used by another product. Please use a different SKU.");
+
+            // ---- 2. clean + validate variants BEFORE saving anything ----
+            var variants = await BuildVariantsAsync(model);
+
             string? imagePath = null;
 
             if (model.CoverImage != null)
@@ -341,6 +406,8 @@ namespace Pearl_Poetry.Services
                 await GenerateUniqueSlugAsync(
                     model.Title,
                     null);
+
+            var now = DateTime.UtcNow;
 
             var product = new Product
             {
@@ -366,8 +433,10 @@ namespace Pearl_Poetry.Services
                 DiscountPrice =
                     model.DiscountPrice,
 
-                Quantity =
-                    model.Quantity,
+                // with variants, product stock = total of all variants
+                Quantity = variants.Count > 0
+                    ? variants.Sum(v => v.Quantity ?? 0)
+                    : model.Quantity,
 
                 CoverImagePath =
                     imagePath,
@@ -380,15 +449,147 @@ namespace Pearl_Poetry.Services
                 IsActive =
                     model.IsActive,
 
-                CreatedAt = DateTime.Now
+                CreatedAt = now
             };
+
+            foreach (var v in variants)
+            {
+                v.CreatedAt = now;
+                v.UpdatedAt = now;
+                product.ProductVariants.Add(v);
+            }
 
             _context.Products.Add(product);
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+            {
+                // product was not saved => remove the uploaded image
+                DeletePhysicalImage(imagePath);
+                throw new InvalidOperationException(
+                    "This SKU is already used. Please use a different SKU.");
+            }
+            catch
+            {
+                DeletePhysicalImage(imagePath);
+                throw;
+            }
 
             return true;
         }
+
+
+        // Turns the posted variant rows into entities.
+        // Empty rows are skipped; bad rows throw InvalidOperationException
+        // (the controller shows the message on the form).
+        private async Task<List<ProductVariant>> BuildVariantsAsync(
+            ProductCreateViewModel model)
+        {
+            var result = new List<ProductVariant>();
+
+            if (model.Variants == null || model.Variants.Count == 0)
+                return result;
+
+            var combos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var skus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            int rowNo = 0;
+
+            foreach (var row in model.Variants)
+            {
+                rowNo++;
+
+                string? color = Clean(row.Color);
+                string? size = Clean(row.Size);
+
+                // a row without color and size is treated as an empty row
+                if (color == null && size == null)
+                    continue;
+
+                string combo = $"{color}|{size}";
+                if (!combos.Add(combo))
+                    throw new InvalidOperationException(
+                        $"Variant row {rowNo}: the same color / size combination is added twice.");
+
+                if (row.Quantity < 0)
+                    throw new InvalidOperationException(
+                        $"Variant row {rowNo}: stock cannot be negative.");
+
+                decimal price = row.Price ?? 0;   // 0 => product price is used
+
+                if (row.DiscountPrice.HasValue)
+                {
+                    decimal basePrice = price > 0 ? price : model.Price;
+
+                    if (row.DiscountPrice.Value >= basePrice)
+                        throw new InvalidOperationException(
+                            $"Variant row {rowNo}: discount price must be lower than the price.");
+                }
+
+                // the sku column is unique => always give every variant its own sku
+                string sku = Clean(row.Sku)
+                    ?? BuildVariantSku(model.Sku, color, size, result.Count + 1);
+
+                if (!skus.Add(sku))
+                    throw new InvalidOperationException(
+                        $"Variant row {rowNo}: SKU \"{sku}\" is used more than once.");
+
+                result.Add(new ProductVariant
+                {
+                    Color = color,
+                    Size = size,
+                    Sku = sku,
+                    Price = price,
+                    DiscountPrice = row.DiscountPrice,
+                    Quantity = row.Quantity,
+                    IsActive = true
+                });
+            }
+
+            // SKU must not exist on another variant or product
+            if (skus.Count > 0)
+            {
+                var skuList = skus.ToList();
+
+                bool taken =
+                    await _context.ProductVariants.AnyAsync(v => v.Sku != null && skuList.Contains(v.Sku)) ||
+                    await _context.Products.AnyAsync(p => p.Sku != null && skuList.Contains(p.Sku));
+
+                if (taken)
+                    throw new InvalidOperationException(
+                        "One of the variant SKUs is already used. Please use a different SKU.");
+            }
+
+            return result;
+        }
+
+        private static string BuildVariantSku(string productSku, string? color, string? size, int index)
+        {
+            var parts = new List<string> { productSku.Trim() };
+
+            if (color != null) parts.Add(color);
+            if (size != null) parts.Add(size);
+
+            string sku = string.Join("-", parts)
+                .Replace(" ", "")
+                .ToUpperInvariant();
+
+            if (sku.Length > 100)
+                sku = $"{productSku.Trim().ToUpperInvariant()}-V{index}";
+
+            return sku.Length > 100 ? sku[..100] : sku;
+        }
+
+        private static string? Clean(string? value)
+            => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+        // SQL Server: 2627 = unique constraint, 2601 = unique index
+        private static bool IsUniqueViolation(DbUpdateException ex)
+            => ex.InnerException is Microsoft.Data.SqlClient.SqlException sql
+               && (sql.Number == 2627 || sql.Number == 2601);
 
 
         // =========================================================

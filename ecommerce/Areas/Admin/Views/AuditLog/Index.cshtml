@@ -225,11 +225,11 @@
                                     <!-- Date -->
                                     <td>
                                         <div class="font-medium">
-                                            @log.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
+                                            @log.CreatedAt.ToBdTime().ToString("dd MMM yyyy")
                                         </div>
 
                                         <div class="text-xs text-gray-500">
-                                            @log.CreatedAt.ToLocalTime().ToString("hh:mm:ss tt")
+                                            @log.CreatedAt.ToBdTime().ToString("hh:mm:ss tt")
                                         </div>
                                     </td>
 

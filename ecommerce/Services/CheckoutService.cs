@@ -187,6 +187,18 @@ namespace Pearl_Poetry.Services
                             .ExecuteUpdateAsync(u => u
                                 .SetProperty(v => v.Quantity, v => v.Quantity - qty)
                                 .SetProperty(v => v.UpdatedAt, nowN));
+
+                        // keep the product total (shown in admin lists / dashboard) in sync
+                        if (affected > 0)
+                        {
+                            int pid = s.ProductId;
+                            await _context.Products
+                                .Where(p => p.Id == pid)
+                                .ExecuteUpdateAsync(u => u
+                                    .SetProperty(p => p.Quantity,
+                                                 p => p.Quantity >= qty ? p.Quantity - qty : 0)
+                                    .SetProperty(p => p.UpdatedAt, nowN));
+                        }
                     }
                     else
                     {

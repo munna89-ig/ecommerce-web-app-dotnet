@@ -229,8 +229,8 @@
 
                                 <!-- Date -->
                                 <td class="whitespace-nowrap">
-                                    <div>@(p.CreatedAt?.ToLocalTime().ToString("dd MMM yyyy") ?? "-")</div>
-                                    <div class="text-xs text-base-content/50">@(p.CreatedAt?.ToLocalTime().ToString("hh:mm tt"))</div>
+                                    <div>@(p.CreatedAt?.ToBdTime().ToString("dd MMM yyyy") ?? "-")</div>
+                                    <div class="text-xs text-base-content/50">@(p.CreatedAt?.ToBdTime().ToString("hh:mm tt"))</div>
                                 </td>
 
                                 <!-- Actions -->

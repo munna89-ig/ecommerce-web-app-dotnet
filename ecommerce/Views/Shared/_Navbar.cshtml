@@ -73,14 +73,20 @@
             </div>
         </div>
 
-        <!-- Search => /Product/Search?q=... -->
-        <form class="search-box" action="/Product/Search" method="get" role="search">
-            <input type="search" name="q" value="@searchText"
-                   placeholder="Search for Products" autocomplete="off" aria-label="Search products">
-            <button type="submit" aria-label="Search">
-                <i class="fa-solid fa-magnifying-glass"></i>
-            </button>
-        </form>
+        
+        <!-- Search => /Product/Search?q=...   (live dropdown: js/search-suggest.js) -->
+        <div class="search-wrap" data-search>
+            <form class="search-box" action="/Product/Search" method="get" role="search">
+                <input type="search" name="q" value="@searchText"
+                       placeholder="Search for Products" autocomplete="off" aria-label="Search products"
+                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchSuggest">
+                <button type="submit" aria-label="Search">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </button>
+            </form>
+
+            <div class="search-suggest" id="searchSuggest" role="listbox" hidden></div>
+        </div>
 
         <div class="nav-icons">
             <a href="/Wishlist" class="nav-icon-link cart" aria-label="Wishlist">

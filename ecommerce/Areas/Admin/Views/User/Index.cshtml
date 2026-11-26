@@ -136,7 +136,7 @@
                                         <span class="usr-badge usr-badge-inactive">Inactive</span>
                                     }
                                 </td>
-                                <td data-label="Joined">@(u.CreatedAt?.ToLocalTime().ToString("dd MMM yyyy") ?? "—")</td>
+                                <td data-label="Joined">@(u.CreatedAt?.ToBdTime().ToString("dd MMM yyyy") ?? "—")</td>
                                 <td data-label="Actions">
                                     <div class="usr-actions">
                                         <a asp-action="Details" asp-route-id="@u.Id" title="View"><i class="fa-regular fa-eye"></i></a>

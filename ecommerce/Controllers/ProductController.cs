@@ -191,6 +191,148 @@ namespace Pearl_Poetry.Controllers
 
             return View(model);
         }
+        // =========================================================
+        // LIVE SEARCH SUGGESTIONS (navbar dropdown)
+        // GET /Product/Suggest?q=gold   => JSON
+        // =========================================================
+        [HttpGet]
+        public async Task<IActionResult> Suggest(string? q)
+        {
+            q = (q ?? string.Empty).Trim();
+            if (q.Length > 50) q = q[..50];
+
+            var empty = new { suggestions = Array.Empty<string>(), products = Array.Empty<object>() };
+            if (q.Length < 2) return Json(empty);
+
+            var terms = q.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(5).ToList();
+
+            // categories are a small table: match their names in memory
+            var categories = await _context.Categories
+                .AsNoTracking()
+                .Where(c => c.IsActive == true)
+                .Select(c => new { c.Id, c.ParentId, c.Name })
+                .ToListAsync();
+
+            var products = _context.Products
+                .AsNoTracking()
+                .Where(p => p.IsActive == true && p.DeletedAt == null);
+
+            // every word must match the title, SKU or the category name (same idea as Search)
+            foreach (var term in terms)
+            {
+                string t = term;
+
+                var catIds = categories
+                    .Where(c => c.Name.Contains(t, StringComparison.OrdinalIgnoreCase))
+                    .Select(c => c.Id)
+                    .ToHashSet();
+
+                // include sub-categories of the matched ones
+                bool added = true;
+                while (added)
+                {
+                    added = false;
+                    foreach (var c in categories)
+                        if (c.ParentId.HasValue && catIds.Contains(c.ParentId.Value) && catIds.Add(c.Id))
+                            added = true;
+                }
+
+                var ids = catIds.ToList();
+
+                products = products.Where(p =>
+                    p.Title.Contains(t) ||
+                    (p.Sku != null && p.Sku.Contains(t)) ||
+                    (p.CategoryId != null && ids.Contains(p.CategoryId.Value)));
+            }
+
+            // ---------- products (right column) ----------
+            var found = await products
+                .OrderByDescending(p => p.Title.StartsWith(q))
+                .ThenByDescending(p => p.CreatedAt)
+                .Take(4)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.Title,
+                    p.CoverImagePath,
+                    p.Price,
+                    p.DiscountPrice
+                })
+                .ToListAsync();
+
+            var productList = found.Select(p => new
+            {
+                title = p.Title,
+                url = Url.Action("Details", "Product", new { id = p.Id }),
+                image = string.IsNullOrWhiteSpace(p.CoverImagePath) ? FallbackImage : p.CoverImagePath,
+                price = p.Price,
+                salePrice = p.DiscountPrice != null && p.DiscountPrice > 0 && p.DiscountPrice < p.Price
+                    ? p.DiscountPrice
+                    : null
+            }).ToList();
+
+            // ---------- suggestions (left column) ----------
+            // 1) the typed text, 2) phrases taken from matching product titles, 3) category names
+            var titles = await products
+                .Where(p => p.Title != null)
+                .Select(p => p.Title!)
+                .Take(40)
+                .ToListAsync();
+
+            var suggestions = new List<string> { q.ToLowerInvariant() };
+
+            foreach (var phrase in titles.SelectMany(t => TitlePhrases(t, terms)))
+                if (!suggestions.Contains(phrase, StringComparer.OrdinalIgnoreCase))
+                    suggestions.Add(phrase);
+
+            // keep the short title phrases first
+            suggestions = suggestions
+                .Take(1)
+                .Concat(suggestions.Skip(1).OrderBy(s => s.Length).Take(3))
+                .ToList();
+
+            foreach (var name in categories
+                         .Where(c => terms.All(t => c.Name.Contains(t, StringComparison.OrdinalIgnoreCase)))
+                         .Select(c => c.Name)
+                         .OrderBy(n => n.Length))
+            {
+                if (suggestions.Count >= 7) break;
+                if (!suggestions.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    suggestions.Add(name);
+            }
+
+            return Json(new { suggestions, products = productList });
+        }
+
+        // "Boho Gold Bangles Retro Set" + ["gold"]  =>  "gold bangles", "gold bangles retro"
+        private static IEnumerable<string> TitlePhrases(string title, List<string> terms)
+        {
+            var words = System.Text.RegularExpressions.Regex
+                .Matches(title.ToLowerInvariant(), @"[\p{L}\p{N}]+")
+                .Select(m => m.Value)
+                .ToList();
+
+            for (int i = 0; i + terms.Count <= words.Count; i++)
+            {
+                bool match = true;
+                for (int k = 0; k < terms.Count; k++)
+                {
+                    if (!words[i + k].StartsWith(terms[k], StringComparison.OrdinalIgnoreCase))
+                    {
+                        match = false;
+                        break;
+                    }
+                }
+
+                if (!match) continue;
+
+                // the matched words + 1 and + 2 following words
+                for (int extra = 1; extra <= 2 && i + terms.Count + extra <= words.Count; extra++)
+                    yield return string.Join(' ', words.Skip(i).Take(terms.Count + extra));
+
+                yield break;   // one place per title is enough
+            }
+        }
 
         // =========================================================
         // DETAILS  /Product/Details/5

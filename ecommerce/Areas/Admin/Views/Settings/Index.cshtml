@@ -20,7 +20,7 @@
                 Store information, delivery charges, payment and social links.
                 @if (Model.UpdatedAt.HasValue)
                 {
-                    <span class="text-xs">&middot; Last saved @Model.UpdatedAt.Value.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</span>
+                    <span class="text-xs">&middot; Last saved @Model.UpdatedAt.Value.ToBdTime().ToString("dd MMM yyyy, hh:mm tt")</span>
                 }
             </p>
         </div>

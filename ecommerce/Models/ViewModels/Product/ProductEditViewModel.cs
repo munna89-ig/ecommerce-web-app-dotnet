@@ -53,5 +53,26 @@ namespace Pearl_Poetry.ViewModels.Admin.Product
         // New image uploaded by admin
         [Display(Name = "Cover Image")]
         public IFormFile? CoverImage { get; set; }
+
+        // Variant stock (when the product has variants, stock lives here)
+        public List<VariantStockEditViewModel> Variants { get; set; } = new();
+
+        public bool HasVariants => Variants.Count > 0;
+    }
+
+    public class VariantStockEditViewModel
+    {
+        public int Id { get; set; }
+
+        public string? Color { get; set; }
+
+        public string? Size { get; set; }
+
+        public string? Sku { get; set; }
+
+        [Range(0, int.MaxValue, ErrorMessage = "Stock cannot be negative.")]
+        public int Quantity { get; set; }
+
+        public bool IsActive { get; set; }
     }
 }

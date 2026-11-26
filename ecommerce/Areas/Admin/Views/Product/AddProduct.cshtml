@@ -60,9 +60,12 @@
                 <input asp-for="DiscountPrice" class="form-control" />
             </div>
 
-            <div class="form-group">
+            <div class="form-group" id="productStockGroup">
                 <label>Stock Quantity</label>
-                <input asp-for="Quantity" class="form-control" />
+                <input asp-for="Quantity" class="form-control" min="0" />
+                <small class="text-muted" id="productStockHint" style="display:none;">
+                    This product has variants, so stock is the total of all variant stock.
+                </small>
                 <span asp-validation-for="Quantity" class="text-danger"></span>
             </div>
 
@@ -87,6 +90,65 @@
                       class="form-control"
                       rows="5"></textarea>
         </div>
+
+        <!-- ================= VARIANTS ================= -->
+        <div class="form-group variants-box">
+            <label>Variants (optional)</label>
+            <p class="text-muted" style="margin:4px 0 10px;">
+                Add color / size options. Leave the price empty to use the product price.
+                Leave the SKU empty to create one automatically.
+            </p>
+
+            <div style="overflow-x:auto;">
+                <table class="table" id="variantTable" style="width:100%;">
+                    <thead>
+                        <tr>
+                            <th>Color</th>
+                            <th>Size</th>
+                            <th>SKU</th>
+                            <th>Price</th>
+                            <th>Discount Price</th>
+                            <th>Stock</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="variantBody">
+                        @if (Model?.Variants != null)
+                        {
+                            for (int i = 0; i < Model.Variants.Count; i++)
+                            {
+                                <tr class="variant-row">
+                                    <td><input name="Variants[@i].Color" value="@Model.Variants[i].Color" class="form-control" maxlength="50" placeholder="e.g. Red" /></td>
+                                    <td><input name="Variants[@i].Size" value="@Model.Variants[i].Size" class="form-control" maxlength="50" placeholder="e.g. M" /></td>
+                                    <td><input name="Variants[@i].Sku" value="@Model.Variants[i].Sku" class="form-control" maxlength="100" placeholder="auto" /></td>
+                                    <td><input name="Variants[@i].Price" value="@Model.Variants[i].Price" type="number" step="0.01" min="0" class="form-control" placeholder="product price" /></td>
+                                    <td><input name="Variants[@i].DiscountPrice" value="@Model.Variants[i].DiscountPrice" type="number" step="0.01" min="0" class="form-control" /></td>
+                                    <td><input name="Variants[@i].Quantity" value="@Model.Variants[i].Quantity" type="number" min="0" class="form-control variant-qty" /></td>
+                                    <td><button type="button" class="btn-remove-variant" title="Remove">&times;</button></td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <button type="button" id="addVariantBtn" class="btn-add-variant">
+                + Add Variant
+            </button>
+        </div>
+
+        <!-- template for a new row (the JS copies it) -->
+        <template id="variantRowTemplate">
+            <tr class="variant-row">
+                <td><input data-field="Color" class="form-control" maxlength="50" placeholder="e.g. Red" /></td>
+                <td><input data-field="Size" class="form-control" maxlength="50" placeholder="e.g. M" /></td>
+                <td><input data-field="Sku" class="form-control" maxlength="100" placeholder="auto" /></td>
+                <td><input data-field="Price" type="number" step="0.01" min="0" class="form-control" placeholder="product price" /></td>
+                <td><input data-field="DiscountPrice" type="number" step="0.01" min="0" class="form-control" /></td>
+                <td><input data-field="Quantity" type="number" min="0" value="0" class="form-control variant-qty" /></td>
+                <td><button type="button" class="btn-remove-variant" title="Remove">&times;</button></td>
+            </tr>
+        </template>
 
         <div class="form-group">
             <label>Cover Image</label>
@@ -114,10 +176,10 @@
 
     </form>
 
-    @section Scripts
-    {
-        <partial name="_ValidationScriptsPartial" />
-    }
-
 </div>
-<script src="~/js/addProduct.js"></script>
+
+@section Scripts
+{
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/addProduct.js" asp-append-version="true"></script>
+}

@@ -17,7 +17,8 @@ public class ProductCreateViewModel
     [Required(ErrorMessage = "Price is required")]
     public decimal Price { get; set; }
 
-    [Required(ErrorMessage = "Quantity is required")]
+    // Ignored when the product has variants (total = sum of variant stock)
+    [Range(0, int.MaxValue, ErrorMessage = "Quantity cannot be negative")]
     public int Quantity { get; set; }
 
     public decimal? DiscountPrice { get; set; }
@@ -33,4 +34,29 @@ public class ProductCreateViewModel
 
     public bool IsFeatured { get; set; }
     public bool IsActive { get; set; } = true;
+
+    // Optional color / size variants
+    public List<VariantCreateViewModel> Variants { get; set; } = new();
+}
+
+public class VariantCreateViewModel
+{
+    [StringLength(50)]
+    public string? Color { get; set; }
+
+    [StringLength(50)]
+    public string? Size { get; set; }
+
+    [StringLength(100)]
+    public string? Sku { get; set; }
+
+    // empty = use the product price
+    [Range(0, double.MaxValue, ErrorMessage = "Variant price cannot be negative")]
+    public decimal? Price { get; set; }
+
+    [Range(0, double.MaxValue, ErrorMessage = "Variant discount price cannot be negative")]
+    public decimal? DiscountPrice { get; set; }
+
+    [Range(0, int.MaxValue, ErrorMessage = "Variant stock cannot be negative")]
+    public int Quantity { get; set; }
 }
